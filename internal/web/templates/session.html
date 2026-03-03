@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session - {{.Session.Summary}}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: #1a1b26;
+            color: #c0caf5;
+        }
+        h1 { color: #7dcfff; font-size: 1.3em; }
+        a { color: #f7768e; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        .header {
+            max-width: 1400px;
+            margin: 0 auto 20px;
+        }
+        .meta {
+            background: #24283b;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+        }
+        .meta p { margin: 5px 0; }
+        .meta strong { color: #7dcfff; }
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .toc {
+            position: sticky;
+            top: 20px;
+            width: 320px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+            background: #24283b;
+            border-radius: 8px;
+            padding: 15px;
+            flex-shrink: 0;
+        }
+        .toc-title {
+            color: #7dcfff;
+            font-size: 0.9em;
+            font-weight: bold;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #3b4261;
+        }
+        .toc-item {
+            display: block;
+            padding: 6px 8px;
+            margin-bottom: 4px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            color: #a9b1d6;
+            text-decoration: none;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .toc-item:hover {
+            background: #3b4261;
+            text-decoration: none;
+        }
+        .toc-item.user { border-left: 3px solid #7aa2f7; }
+        .toc-item.assistant { border-left: 3px solid #9ece6a; }
+        .toc-item.tool_result { border-left: 3px solid #414868; }
+        .toc-item .time { color: #565f89; }
+        .toc-item .preview-text { color: #787c99; }
+        .main-content {
+            flex: 1;
+            min-width: 0;
+        }
+        .message {
+            margin-bottom: 20px;
+            padding: 15px;
+            border-radius: 8px;
+        }
+        .message.user {
+            background: #1f2335;
+            border: 1px solid #3d4f7a;
+            border-left: 4px solid #7aa2f7;
+        }
+        .message.assistant {
+            background: #1f2335;
+            border: 1px solid #3d5a3d;
+            border-left: 4px solid #9ece6a;
+        }
+        .message.tool_result {
+            background: #15161e;
+            border-left: 4px solid #414868;
+            border: 1px solid #3b4261;
+            font-size: 0.9em;
+        }
+        .message-header {
+            font-size: 0.85em;
+            color: #565f89;
+            margin-bottom: 10px;
+        }
+        /* User messages: preserve whitespace */
+        .message.user .message-content {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            line-height: 1.6;
+        }
+        /* Assistant messages: rendered HTML, no pre-wrap */
+        .message.assistant .message-content {
+            word-wrap: break-word;
+            line-height: 1.6;
+        }
+        .message.tool_result pre.message-content {
+            white-space: pre-wrap;
+            background: #1a1b26;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.85em;
+            overflow-x: auto;
+            margin: 0;
+            word-wrap: break-word;
+        }
+        details { cursor: pointer; }
+        details summary {
+            color: #414868;
+            margin-bottom: 10px;
+            outline: none;
+        }
+        details summary:hover { text-decoration: underline; }
+        .back { margin-bottom: 20px; }
+
+        /* Collapsible: CSS max-height approach */
+        .collapsible-msg {
+            max-height: 520px;
+            overflow: hidden;
+            position: relative;
+        }
+        .collapsible-msg::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: linear-gradient(transparent, #1f2335);
+            pointer-events: none;
+        }
+        .message.tool_result .collapsible-msg::after {
+            background: linear-gradient(transparent, #15161e);
+        }
+        .collapsible-msg.expanded {
+            max-height: none;
+        }
+        .collapsible-msg.expanded::after {
+            display: none;
+        }
+        .show-more-btn {
+            border: none;
+            color: #c0caf5;
+            padding: 5px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+        .message.user .show-more-btn { background: #3d4f7a; }
+        .message.assistant .show-more-btn { background: #3d5a3d; }
+        .line-count {
+            color: #a9b1d6;
+            font-size: 0.8em;
+            margin-left: 10px;
+        }
+
+        /* Markdown styles for assistant messages */
+        .markdown-body h1,
+        .markdown-body h2,
+        .markdown-body h3,
+        .markdown-body h4,
+        .markdown-body h5,
+        .markdown-body h6 {
+            color: #7dcfff;
+            margin: 0.8em 0 0.4em;
+            line-height: 1.3;
+        }
+        .markdown-body h1 { font-size: 1.4em; border-bottom: 1px solid #3b4261; padding-bottom: 0.3em; }
+        .markdown-body h2 { font-size: 1.2em; border-bottom: 1px solid #3b4261; padding-bottom: 0.2em; }
+        .markdown-body h3 { font-size: 1.05em; }
+        .markdown-body h4, .markdown-body h5, .markdown-body h6 { font-size: 0.95em; }
+        .markdown-body p {
+            margin: 0.6em 0;
+        }
+        .markdown-body code {
+            background: #24283b;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+            font-size: 0.88em;
+            color: #f7768e;
+        }
+        .markdown-body pre {
+            background: #1a1b26;
+            border: 1px solid #3b4261;
+            border-radius: 6px;
+            padding: 12px;
+            overflow-x: auto;
+            margin: 0.8em 0;
+        }
+        .markdown-body pre code {
+            background: none;
+            padding: 0;
+            color: #a9b1d6;
+            font-size: 0.85em;
+            border-radius: 0;
+        }
+        .markdown-body ul,
+        .markdown-body ol {
+            margin: 0.5em 0;
+            padding-left: 1.8em;
+        }
+        .markdown-body li { margin: 0.25em 0; }
+        .markdown-body li ul,
+        .markdown-body li ol { margin: 0.2em 0; }
+        .markdown-body blockquote {
+            border-left: 3px solid #414868;
+            margin: 0.6em 0;
+            padding: 0.3em 0.8em;
+            color: #787c99;
+        }
+        .markdown-body blockquote p { margin: 0.3em 0; }
+        .markdown-body table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 0.8em 0;
+            font-size: 0.9em;
+        }
+        .markdown-body th,
+        .markdown-body td {
+            border: 1px solid #3b4261;
+            padding: 6px 12px;
+            text-align: left;
+        }
+        .markdown-body th {
+            background: #24283b;
+            color: #7dcfff;
+            font-weight: 600;
+        }
+        .markdown-body tr:nth-child(even) { background: #1a1b26; }
+        .markdown-body strong { color: #e0af68; font-weight: 600; }
+        .markdown-body em { color: #bb9af7; font-style: italic; }
+        .markdown-body del { color: #565f89; text-decoration: line-through; }
+        .markdown-body a { color: #f7768e; }
+        .markdown-body a:hover { text-decoration: underline; }
+        .markdown-body hr {
+            border: none;
+            border-top: 1px solid #3b4261;
+            margin: 1em 0;
+        }
+
+        @media (max-width: 1000px) {
+            .container { flex-direction: column; }
+            .toc {
+                position: static;
+                width: 100%;
+                max-height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="back"><a href="/">← Back to list</a></div>
+        <h1>{{.Session.Summary}}</h1>
+        <div class="meta">
+            <p><strong>Session ID:</strong> {{.Session.ID}}</p>
+            <p><strong>Project:</strong> {{.Session.ProjectPath}}</p>
+            <p><strong>Branch:</strong> {{.Session.GitBranch}}</p>
+            <p><strong>Created:</strong> {{.Session.Created.Format "2006-01-02 15:04:05"}}</p>
+            <p><strong>Modified:</strong> {{.Session.Modified.Format "2006-01-02 15:04:05"}}</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <nav class="toc">
+            <div class="toc-title">Messages</div>
+            <div id="toc-list"></div>
+        </nav>
+
+        <div class="main-content">
+            {{range $i, $msg := .Messages}}
+            <div class="message {{$msg.Type}}" id="msg-{{$i}}" data-type="{{$msg.Type}}" data-time="{{$msg.Timestamp.Format "15:04:05"}}">
+                <div class="message-header">
+                    {{if eq $msg.Type "user"}}👤 User{{else if eq $msg.Type "assistant"}}🤖 Claude{{else if eq $msg.Type "tool_result"}}🔧 Tool Result{{else}}❓ {{$msg.Type}}{{end}}
+                    · {{$msg.Timestamp.Format "15:04:05"}}
+                </div>
+                {{if eq $msg.Type "tool_result"}}
+                <details>
+                    <summary>Show output</summary>
+                    <pre class="message-content"><code>{{$msg.Content}}</code></pre>
+                </details>
+                {{else if eq $msg.Type "assistant"}}
+                <div class="message-content markdown-body" data-lines="{{$msg.LineCount}}">{{$msg.RenderedContent}}</div>
+                {{else}}
+                <div class="message-content" data-lines="{{$msg.LineCount}}">{{$msg.Content}}</div>
+                {{end}}
+            </div>
+            {{end}}
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const LINE_LIMIT = 30;
+
+        // Build TOC
+        const tocList = document.getElementById('toc-list');
+        document.querySelectorAll('.message').forEach(function(msg, i) {
+            const type = msg.dataset.type;
+            const time = msg.dataset.time;
+            let icon = '❓';
+            if (type === 'user') icon = '👤';
+            else if (type === 'assistant') icon = '🤖';
+            else if (type === 'tool_result') icon = '🔧';
+
+            let previewText = '';
+            if (type !== 'tool_result') {
+                const content = msg.querySelector('.message-content');
+                if (content) {
+                    const text = content.textContent.trim().split('\n')[0];
+                    previewText = ' - ' + text.substring(0, 15) + (text.length > 15 ? '...' : '');
+                }
+            }
+
+            const link = document.createElement('a');
+            link.className = 'toc-item ' + type;
+            link.href = '#msg-' + i;
+            link.innerHTML = icon + ' <span class="time">' + time + '</span><span class="preview-text">' + escapeHtml(previewText) + '</span>';
+            tocList.appendChild(link);
+        });
+
+        // Collapsible long messages (CSS max-height approach)
+        document.querySelectorAll('.message.assistant .message-content, .message.user .message-content').forEach(function(el) {
+            const lineCount = parseInt(el.dataset.lines || '0') || el.textContent.split('\n').length;
+            if (lineCount <= LINE_LIMIT) return;
+
+            el.classList.add('collapsible-msg');
+            const btn = document.createElement('button');
+            btn.className = 'show-more-btn';
+            btn.innerHTML = 'Show more<span class="line-count">(' + lineCount + ' lines)</span>';
+            el.after(btn);
+
+            btn.addEventListener('click', function() {
+                const isExpanded = el.classList.toggle('expanded');
+                if (isExpanded) {
+                    btn.textContent = 'Show less';
+                } else {
+                    btn.innerHTML = 'Show more<span class="line-count">(' + lineCount + ' lines)</span>';
+                }
+            });
+        });
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    });
+    </script>
+</body>
+</html>

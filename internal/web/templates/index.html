@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claude Code History</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1b26;
+            color: #c0caf5;
+        }
+        h1 { color: #7dcfff; }
+        .project {
+            background: #24283b;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .project-path {
+            color: #7dcfff;
+            font-size: 1.1em;
+            margin-bottom: 15px;
+            word-break: break-all;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+        th:nth-child(1), td:nth-child(1) { width: 90px; }
+        th:nth-child(2), td:nth-child(2) { width: auto; }
+        th:nth-child(3), td:nth-child(3) { width: 70px; }
+        th:nth-child(4), td:nth-child(4) { width: 140px; }
+        th:nth-child(5), td:nth-child(5) { width: 140px; }
+        th:nth-child(6), td:nth-child(6) { width: 140px; }
+        th:nth-child(7), td:nth-child(7) { width: 150px; }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #3b4261;
+            vertical-align: top;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        th { color: #7aa2f7; }
+        a {
+            color: #f7768e;
+            text-decoration: none;
+        }
+        a:hover { text-decoration: underline; }
+        .summary {
+            max-width: 400px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .branch {
+            background: #3b4261;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            color: #bb9af7;
+        }
+        .empty { color: #565f89; font-style: italic; }
+        .tokens {
+            font-size: 0.9em;
+            color: #9ece6a;
+        }
+        .tokens-cache {
+            font-size: 0.8em;
+            color: #565f89;
+        }
+        .summary-boxes {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .summary-box {
+            flex: 1;
+            background: #24283b;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+        }
+        .summary-label {
+            color: #565f89;
+            font-size: 0.9em;
+            margin-bottom: 8px;
+        }
+        .summary-value {
+            color: #7dcfff;
+            font-size: 1.8em;
+            font-weight: bold;
+        }
+        .summary-sub {
+            color: #565f89;
+            font-size: 0.8em;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <h1>📜 Claude Code History</h1>
+    <div class="summary-boxes">
+        <div class="summary-box">
+            <div class="summary-label">Sessions</div>
+            <div class="summary-value">{{.Summary.TotalSessions}}</div>
+        </div>
+        <div class="summary-box">
+            <div class="summary-label">Messages</div>
+            <div class="summary-value">{{.Summary.TotalMessages}}</div>
+        </div>
+        <div class="summary-box">
+            <div class="summary-label">Input Tokens</div>
+            <div class="summary-value">{{formatNumber .Summary.TotalInputTokens}}</div>
+            <div class="summary-sub">+{{formatNumber .Summary.TotalCacheRead}} cache</div>
+        </div>
+        <div class="summary-box">
+            <div class="summary-label">Output Tokens</div>
+            <div class="summary-value">{{formatNumber .Summary.TotalOutputTokens}}</div>
+            <div class="summary-sub">+{{formatNumber .Summary.TotalCacheCreation}} created</div>
+        </div>
+    </div>
+    {{if not .Projects}}
+    <p class="empty">No sessions found.</p>
+    {{else}}
+    {{range .Projects}}
+    <div class="project">
+        <div class="project-path">📁 {{.OriginalPath}}</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Session</th>
+                    <th>Summary</th>
+                    <th>Msgs</th>
+                    <th>Input Tokens</th>
+                    <th>Output Tokens</th>
+                    <th>Modified</th>
+                    <th>Branch</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{range .Sessions}}
+                <tr>
+                    <td><a href="/session/{{.ID}}">{{slice .ID 0 8}}</a></td>
+                    <td class="summary">{{.Summary}}</td>
+                    <td>{{.MessageCount}}</td>
+                    <td class="tokens">
+                        {{formatNumber .InputTokens}}
+                        {{if .CacheReadInputTokens}}<br><span class="tokens-cache">+{{formatNumber .CacheReadInputTokens}} cache</span>{{end}}
+                    </td>
+                    <td class="tokens">
+                        {{formatNumber .OutputTokens}}
+                        {{if .CacheCreationInputTokens}}<br><span class="tokens-cache">+{{formatNumber .CacheCreationInputTokens}} created</span>{{end}}
+                    </td>
+                    <td>{{.Modified.Format "2006-01-02 15:04"}}</td>
+                    <td><span class="branch">{{.GitBranch}}</span></td>
+                </tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    {{end}}
+    {{end}}
+</body>
+</html>
